@@ -596,7 +596,10 @@ class UserDbConn:
                  'FROM starboard_message '
                  'WHERE original_msg_id = ?')
         res = self.conn.execute(query, (original_msg_id,)).fetchone()
-        return None if res is None else int(res.starboard_msg_id)
+        # By index, not .starboard_msg_id: _fetchone/_fetchall reset the
+        # connection's row_factory to None, so rows are plain tuples after any
+        # rated-VC query has run.
+        return None if res is None else int(res[0])
 
     def remove_starboard_message(self, *, original_msg_id=None, starboard_msg_id=None):
         assert (original_msg_id is None) ^ (starboard_msg_id is None)
