@@ -37,6 +37,7 @@ MAX_OPTIONS_PER_COMMAND = 25
 MAX_NAME_LENGTH = 32
 MAX_DESCRIPTION_LENGTH = 100
 MAX_NESTING_DEPTH = 2  # group -> subgroup -> command
+MAX_CONTEXT_MENUS_PER_TYPE = 5  # message and user commands each, apart from the 100
 
 
 def check_description(what, description, problems):
@@ -53,8 +54,6 @@ def check_command(command, problems, depth=0, path=''):
     if len(command.name) > MAX_NAME_LENGTH:
         problems.append(f'/{qualified}: name is {len(command.name)} chars, '
                         f'limit is {MAX_NAME_LENGTH}')
-    if isinstance(command, app_commands.ContextMenu):
-        return 1
 
     if isinstance(command, app_commands.Group):
         check_description(f'/{qualified}', command.description, problems)
@@ -172,7 +171,9 @@ async def run(cog_names):
 
     bot, failures = await build_tree(cog_names)
 
-    top_level = bot.tree.get_commands()
+    top_level = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
+    menus = {kind: bot.tree.get_commands(type=kind)
+             for kind in (discord.AppCommandType.message, discord.AppCommandType.user)}
     problems = []
     seen = set()
     for command in top_level:
@@ -180,6 +181,17 @@ async def run(cog_names):
             problems.append(f'/{command.name}: duplicate top-level command')
         seen.add(command.name)
         check_command(command, problems)
+
+    # Context menus have no description or options, only a name, and their
+    # own quota per type that does not count against the 100 slash commands.
+    for kind, entries in menus.items():
+        for menu in entries:
+            if len(menu.name) > MAX_NAME_LENGTH:
+                problems.append(f'{kind.name} menu {menu.name!r}: name is '
+                                f'{len(menu.name)} chars, limit is {MAX_NAME_LENGTH}')
+        if len(entries) > MAX_CONTEXT_MENUS_PER_TYPE:
+            problems.append(f'{len(entries)} {kind.name} context menus, limit is '
+                            f'{MAX_CONTEXT_MENUS_PER_TYPE}')
 
     check_callbacks_accept_keywords(bot, problems)
 
@@ -195,6 +207,10 @@ async def run(cog_names):
     print(f'Prefix commands:        {len(list(bot.walk_commands()))}')
     print(f'App commands total:     {total}')
     print(f'App commands top-level: {len(top_level)} / {MAX_TOP_LEVEL_COMMANDS}')
+    for kind, entries in menus.items():
+        names = ', '.join(repr(menu.name) for menu in entries)
+        print(f'{kind.name.capitalize() + " context menus:":24}{len(entries)} / '
+              f'{MAX_CONTEXT_MENUS_PER_TYPE}{"  " + names if names else ""}')
     print()
     print(f'Still prefix-only ({len(prefix_only)}):')
     for name in sorted(prefix_only):

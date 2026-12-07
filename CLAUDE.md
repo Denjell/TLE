@@ -57,6 +57,15 @@ delivers text content for messages that `@mention` the bot — meaning
 reflect this (signatures are rendered in slash form; logs reconstruct the
 invocation from parsed args since raw message content isn't available).
 
+The same applies to messages the bot fetches itself (`channel.fetch_message`):
+other users' messages come back with empty `content`, `attachments` and
+`embeds`. The one route to that content is a message context menu, which
+Discord delivers with the full target message — that's why `starboard`
+has an "Add to Starboard" context menu next to its reaction trigger.
+Context menus are plain app commands, not hybrid ones, so the global
+`before_invoke` defer and `bot_error_handler` don't cover them; they must
+acknowledge and answer errors themselves.
+
 The bot requests **no privileged intents** at all: the `Server Members`
 intent is off too (see `NoServerMembersIntent.md`). The member cache is
 therefore near-empty and member join/leave events never fire — don't use

@@ -23,6 +23,12 @@ This plan is written against the code on `master`.
 > `tle/cogs/deactivated/`, the same way `cses.py` was turned off — out of the
 > non-recursive cog glob, code and starboard DB data both kept, reversible by
 > moving the file back. See §6.7 and §8 item 1.
+>
+> **Update (2026-12-07):** `starboard` is back in `tle/cogs/` (PR #53),
+> converted to a hybrid group and fixed with a combination of A+ and B from
+> §6.7: stars still post automatically (link-only when the text is hidden),
+> and a "Add to Starboard" message context menu posts or fills in the full
+> content. See §6.7.
 
 ---
 
@@ -466,6 +472,27 @@ The plumbing is confirmed in discord.py; the Discord-side behaviour is not.
 Test it with a throwaway context menu command before building anything. If
 content does not come through, the answer collapses back to B.
 
+**Reactivated (2026-12-07): A+ and B combined.** Discord's own docs ("You
+might not need a privileged intent") state that a message context menu
+receives the full target message, which settles the assumption above on
+paper; a live check in the dev guild is still worth doing once. PR #53 moved
+the cog back, made `starboard` a hybrid group, and added an "Add to Starboard"
+message context menu. A follow-up commit made both triggers useful together:
+
+- **Stars** (`on_raw_reaction_add`) still post automatically at the threshold.
+  The REST-fetched copy usually has no text, so instead of rejecting it (the
+  old quiet failure) the entry is posted link-only, with a Content field that
+  says the text is hidden and names the context menu. The bot's own messages
+  come back complete and are posted as before. Reactions in the starboard
+  channel itself are ignored, and an already-posted message is skipped before
+  any fetch.
+- **The context menu** checks the threshold against a fresh fetch, then either
+  posts the entry with full content or edits the link-only entry the stars
+  already made to show it. Only this path may edit an entry, so a fetched copy
+  can never overwrite content. It answers every outcome ephemerally,
+  including permission and not-found errors: as a plain app command it gets
+  neither the global `before_invoke` defer nor `bot_error_handler`.
+
 ### 6.8 Lockout `round challenge` — interactive prompt redesign
 
 [lockout.py:300-308](tle/cogs/lockout.py#L300-L308) runs a five-step chat
@@ -587,7 +614,8 @@ These block specific stages and need an answer before that stage starts:
 
 1. **Starboard** (§6.7) — link-only entries, or remove the cog? **Resolved
    (2026-10-02): deactivated.** Moved to `tle/cogs/deactivated/` rather than
-   fixed or deleted outright — see §6.7.
+   fixed or deleted outright — see §6.7. **Reactivated (2026-12-07)** with
+   link-only automatic entries plus a context menu for full content (§6.7).
 2. **`ratedvc` / `remind here`** (§6.3) — string parameter, or leave prefix-only?
    **Resolved: string parameter.** Both take `members: str`, split and resolved
    through `_resolve_members`/`resolve_handles` — the same pattern as `vc` and
@@ -698,6 +726,8 @@ meant actually reading what its old parsing did:
   2026-10-02 the cog is deactivated (`tle/cogs/deactivated/starboard.py`)
   rather than carrying that unverified fix or staying silently broken; the A+
   design is still there if someone verifies the assumption and reactivates it.
+  **Done 2026-12-07:** reactivated with that design plus link-only automatic
+  entries, see §6.7.
 - **Production cutover** (§6.6a). This branch has only ever synced to one
   dev guild. Going to a real, multi-guild deployment means a guild→global
   sync switch, and cleaning up the registrations the five September renames

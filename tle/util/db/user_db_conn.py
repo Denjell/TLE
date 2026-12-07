@@ -590,12 +590,13 @@ class UserDbConn:
         self.conn.execute(query, (original_msg_id, starboard_msg_id, guild_id))
         self.conn.commit()
 
-    def check_exists_starboard_message(self, original_msg_id):
-        query = ('SELECT 1 '
+    def get_starboard_message(self, original_msg_id):
+        """Return the id of the starboard entry for a message, or None."""
+        query = ('SELECT starboard_msg_id '
                  'FROM starboard_message '
                  'WHERE original_msg_id = ?')
         res = self.conn.execute(query, (original_msg_id,)).fetchone()
-        return res is not None
+        return None if res is None else int(res.starboard_msg_id)
 
     def remove_starboard_message(self, *, original_msg_id=None, starboard_msg_id=None):
         assert (original_msg_id is None) ^ (starboard_msg_id is None)
